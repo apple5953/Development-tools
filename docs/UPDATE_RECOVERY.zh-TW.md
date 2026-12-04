@@ -122,3 +122,24 @@ Updater 會在套用更新前結束，典型錯誤為：
 無法避開 C 槽的項目：Revit 只從 `%APPDATA%\Autodesk\Revit\Addins` 或
 `C:\ProgramData\Autodesk\Revit\Addins` 讀取 `.addin` 註冊檔（純文字 XML），
 以及 Revit 本身的記錄檔與暫存檔。
+
+## 3.2.20 更新後 RTS 工具列消失（App 只剩一半）
+
+2026-11-25 一台公司電腦自動更新 3.2.18 → 3.2.20 時，Updater 先執行
+`Directory.Delete(App, true)` 再複製新檔。刪除進行到一半就停止（同時開著多個
+Revit 2024，或 Updater 被防毒中止），新檔沒有複製進去、也沒有寫任何錯誤紀錄：
+
+- `App\DevelopmentTools.Addin.dll`、`BEAI.QueryHost.dll` 等檔案被刪除，`version.json` 仍是 3.2.18；
+- `.addin` 註冊檔仍指向不存在的 DLL，之後每次開 Revit 都載不到外掛，「RTS 工具」面板消失；
+- `Update\Extract\RTS_Update_*` 沒被清掉、`pending_update.json` 還在。
+
+修正後 Updater 改成「旁邊組好、改名換上」：
+
+1. 新版完整複製到 `App.new`（同時移除只給 Updater 用的四個 System DLL，與 `install.bat` 一致，並帶入舊 App 的 `Logs`、`RevitAddinLog.txt`）。
+2. 把 `App` 改名為 `App.old`。目錄內任何檔案仍被開著時 Windows 不允許改名，舊 App 保持完整；Updater 每 30 秒提示「請關閉所有 Revit 視窗」，最多等 15 分鐘，逾時就放棄、舊版照常可用。
+3. 把 `App.new` 改名為 `App`，最後刪除 `App.old`。Updater 目錄同樣處理。
+4. Updater 啟動時若發現 `App` 不見而 `App.old` 還在（上次在兩次改名之間被中止），先改回來。
+5. 失敗時只在新 App 已經換上的情況下才從 Backup 回復，回復也走「複製到旁邊再改名」。
+
+已經壞掉的電腦（App 缺 `DevelopmentTools.Addin.dll`）的手動修復：用 `Update\Staging`
+內 SHA-256 與 manifest 相同的 ZIP，照 `install.bat` 步驟放回 `App` 與 `Updater`，再重開 Revit 2024。
