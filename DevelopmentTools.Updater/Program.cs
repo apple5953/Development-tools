@@ -80,6 +80,10 @@ namespace DevelopmentTools.Updater
             // 只有在所有 Revit 註冊檔都能改寫時才搬移，否則照舊原地更新，確保外掛不會因此無法載入。
             PlanRelocation(info!);
 
+            // 上一次更新若在兩次改名之間被中止（例如防毒結束 Updater），先把舊版換回來。
+            RecoverInterruptedSwap(info.install_dir);
+            RecoverInterruptedSwap(info.updater_dir);
+
             // 1. 等待 Revit 關閉
             Console.WriteLine("Waiting for the Revit session that started this update to close (Timeout: 15 minutes)...");
             bool revitClosed = WaitForRevitToExit(info.revit_process_id, RevitExitTimeoutMs);
@@ -148,6 +152,7 @@ namespace DevelopmentTools.Updater
             }
 
             // 4. 解壓縮並安全複製
+            bool appSwapped = false;
             try
             {
                 Console.WriteLine("Extracting update package...");
@@ -188,22 +193,44 @@ namespace DevelopmentTools.Updater
                     throw new FileNotFoundException("Invalid update package: Missing DevelopmentTools.Addin.dll.");
                 }
 
-                Console.WriteLine("Installing new files...");
-                if (Directory.Exists(info.install_dir))
+                // 先在旁邊組好完整的新 App／Updater，再用目錄改名一次換上。
+                // 舊做法是先刪除整個 App 再複製：只要刪到一半遇到被其他 Revit 鎖住的檔案、
+                // 或 Updater 被防毒中止，App 就只剩一半，DevelopmentTools.Addin.dll 消失，
+                // Revit 再也載不起外掛，而且沒有任何紀錄（3.2.20 在公司電腦實際發生）。
+                Console.WriteLine("Staging new files...");
+                string stagedApp = SiblingPath(info.install_dir, StagedSuffix);
+                DeleteDirectoryIfExists(stagedApp);
+                CopyDirectory(tempUnzipDir, stagedApp, "UpdaterPayload");
+                RemoveUpdaterOnlyDependencies(stagedApp);
+                PreserveRuntimeData(sourceInstallDir, stagedApp);
+                if (!File.Exists(Path.Combine(stagedApp, "DevelopmentTools.Addin.dll")))
                 {
-                    Directory.Delete(info.install_dir, true);
+                    throw new FileNotFoundException("Staged installation is missing DevelopmentTools.Addin.dll.");
                 }
-                CopyDirectory(tempUnzipDir, info.install_dir, "UpdaterPayload");
 
+                string? stagedUpdater = null;
                 string updaterPayloadDir = Path.Combine(tempUnzipDir, "UpdaterPayload");
-                if (Directory.Exists(updaterPayloadDir))
+                bool runningFromUpdaterDir = SamePath(AppDomain.CurrentDomain.BaseDirectory, info.updater_dir);
+                if (Directory.Exists(updaterPayloadDir) && runningFromUpdaterDir)
+                {
+                    // 舊流程會直接從正式 Updater 目錄啟動；自己正在執行的目錄換不掉，下次更新再換。
+                    LogError("Warning: the updater is running from " + info.updater_dir + "; updater files will be replaced by the next update.", null);
+                }
+                else if (Directory.Exists(updaterPayloadDir))
+                {
+                    stagedUpdater = SiblingPath(info.updater_dir, StagedSuffix);
+                    DeleteDirectoryIfExists(stagedUpdater);
+                    CopyDirectory(updaterPayloadDir, stagedUpdater);
+                }
+
+                Console.WriteLine("Installing new files...");
+                SwapInDirectory(stagedApp, info.install_dir, RevitExitTimeoutMs);
+                appSwapped = true;
+
+                if (stagedUpdater != null)
                 {
                     Console.WriteLine("Updating updater files...");
-                    if (Directory.Exists(info.updater_dir))
-                    {
-                        Directory.Delete(info.updater_dir, true);
-                    }
-                    CopyDirectory(updaterPayloadDir, info.updater_dir);
+                    SwapInDirectory(stagedUpdater, info.updater_dir, RevitExitTimeoutMs);
                 }
 
                 // 5. 更新本機 version.json 中的版本與時間
@@ -257,9 +284,16 @@ namespace DevelopmentTools.Updater
                 {
                     RollbackRelocation(manifestBackups, info.install_dir, info.updater_dir);
                 }
-                else
+                else if (appSwapped)
                 {
                     Rollback(info.backup_dir, info.install_dir, info.updater_dir);
+                }
+                else
+                {
+                    // 舊的 App 還沒被動到，維持原狀即可；不可為了「回復」再刪一次 App。
+                    RecoverInterruptedSwap(info.install_dir);
+                    RecoverInterruptedSwap(info.updater_dir);
+                    Console.WriteLine("The previous installation was not modified and remains active.");
                 }
                 return 5;
             }
@@ -269,6 +303,8 @@ namespace DevelopmentTools.Updater
                 {
                     try { Directory.Delete(tempUnzipDir, true); } catch { }
                 }
+                try { DeleteDirectoryIfExists(SiblingPath(info.install_dir, StagedSuffix)); } catch { }
+                try { DeleteDirectoryIfExists(SiblingPath(info.updater_dir, StagedSuffix)); } catch { }
             }
         }
 
@@ -724,6 +760,138 @@ namespace DevelopmentTools.Updater
             }
         }
 
+        private const string StagedSuffix = ".new";
+        private const string PreviousSuffix = ".old";
+        private const string RestoreSuffix = ".restore";
+        private static readonly TimeSpan LockedNoticeInterval = TimeSpan.FromSeconds(30);
+
+        // install.bat 會把這四個 DLL 從 App 刪掉：它們只給 Updater 用，留在 App 會和 Revit 2024
+        // 自帶的版本衝突。更新包根目錄有這四個檔，舊 Updater 卻整包複製進 App。
+        internal static readonly string[] UpdaterOnlyDependencies =
+        {
+            "System.Buffers.dll",
+            "System.Memory.dll",
+            "System.Numerics.Vectors.dll",
+            "System.Runtime.CompilerServices.Unsafe.dll"
+        };
+
+        internal static string SiblingPath(string directory, string suffix)
+        {
+            return directory.TrimEnd('\\', '/') + suffix;
+        }
+
+        private static void DeleteDirectoryIfExists(string directory)
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
+
+        internal static void RemoveUpdaterOnlyDependencies(string appDir)
+        {
+            foreach (string name in UpdaterOnlyDependencies)
+            {
+                string path = Path.Combine(appDir, name);
+                if (File.Exists(path)) File.Delete(path);
+            }
+        }
+
+        // 新版套件不含執行紀錄；換目錄前把舊 App 的紀錄搬到新 App，避免更新後紀錄消失。
+        private static void PreserveRuntimeData(string sourceAppDir, string stagedAppDir)
+        {
+            try
+            {
+                if (!Directory.Exists(sourceAppDir)) return;
+                string logs = Path.Combine(sourceAppDir, "Logs");
+                if (Directory.Exists(logs) && !Directory.Exists(Path.Combine(stagedAppDir, "Logs")))
+                {
+                    CopyDirectory(logs, Path.Combine(stagedAppDir, "Logs"));
+                }
+                string addinLog = Path.Combine(sourceAppDir, "RevitAddinLog.txt");
+                string stagedLog = Path.Combine(stagedAppDir, "RevitAddinLog.txt");
+                if (File.Exists(addinLog) && !File.Exists(stagedLog)) File.Copy(addinLog, stagedLog, false);
+            }
+            catch (Exception ex)
+            {
+                LogError("Warning: could not carry runtime logs into the new installation.", ex);
+            }
+        }
+
+        // 用改名換上 staged 目錄。目錄內有任何檔案仍被開著（例如另一個 Revit 2024 還載著外掛），
+        // Windows 不允許改名，舊目錄保持完整；此時持續等待，逾時才放棄。
+        internal static void SwapInDirectory(string stagedDir, string targetDir, int timeoutMs)
+        {
+            string previous = SiblingPath(targetDir, PreviousSuffix);
+            DeleteDirectoryIfExists(previous);
+
+            if (Directory.Exists(targetDir))
+            {
+                var stopwatch = Stopwatch.StartNew();
+                TimeSpan nextNotice = TimeSpan.Zero;
+                while (true)
+                {
+                    try
+                    {
+                        Directory.Move(targetDir, previous);
+                        break;
+                    }
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                    {
+                        if (stopwatch.ElapsedMilliseconds >= timeoutMs)
+                        {
+                            throw new IOException(
+                                "Files in " + targetDir + " are still in use. Close every Revit 2024 window and run the update again.", ex);
+                        }
+                        if (stopwatch.Elapsed >= nextNotice)
+                        {
+                            Console.WriteLine("Waiting: files in " + targetDir + " are still in use (another Revit 2024 window may be open). Close all Revit windows to continue...");
+                            nextNotice = stopwatch.Elapsed + LockedNoticeInterval;
+                        }
+                        Thread.Sleep(2000);
+                    }
+                }
+            }
+
+            try
+            {
+                Directory.Move(stagedDir, targetDir);
+            }
+            catch
+            {
+                if (!Directory.Exists(targetDir) && Directory.Exists(previous))
+                {
+                    Directory.Move(previous, targetDir);
+                }
+                throw;
+            }
+
+            try
+            {
+                DeleteDirectoryIfExists(previous);
+            }
+            catch (Exception ex)
+            {
+                LogError("Warning: could not remove the previous files at " + previous + ". They can be deleted manually.", ex);
+            }
+        }
+
+        // 兩次改名之間被中止時，目標目錄不存在而 .old 還在：把 .old 改回來。
+        internal static void RecoverInterruptedSwap(string targetDir)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(targetDir)) return;
+                string previous = SiblingPath(targetDir, PreviousSuffix);
+                if (!Directory.Exists(targetDir) && Directory.Exists(previous))
+                {
+                    Directory.Move(previous, targetDir);
+                    LogError("Recovered an interrupted update: restored " + targetDir + " from " + previous + ".", null);
+                }
+            }
+            catch (Exception ex)
+            {
+                LogError("Warning: could not restore " + targetDir + " after an interrupted update.", ex);
+            }
+        }
+
         private static void Rollback(string backupDir, string installDir, string updaterDir)
         {
             try
@@ -733,15 +901,14 @@ namespace DevelopmentTools.Updater
                 {
                     string appBackup = Path.Combine(backupDir, "App");
                     string updaterBackup = Path.Combine(backupDir, "Updater");
-                    if (Directory.Exists(appBackup))
+                    foreach (var pair in new[] { (appBackup, installDir), (updaterBackup, updaterDir) })
                     {
-                        if (Directory.Exists(installDir)) Directory.Delete(installDir, true);
-                        CopyDirectory(appBackup, installDir);
-                    }
-                    if (Directory.Exists(updaterBackup))
-                    {
-                        if (Directory.Exists(updaterDir)) Directory.Delete(updaterDir, true);
-                        CopyDirectory(updaterBackup, updaterDir);
+                        if (!Directory.Exists(pair.Item1)) continue;
+                        // 同樣先複製到旁邊再改名換上，回復過程中斷也不會留下半個目錄。
+                        string restore = SiblingPath(pair.Item2, RestoreSuffix);
+                        DeleteDirectoryIfExists(restore);
+                        CopyDirectory(pair.Item1, restore);
+                        SwapInDirectory(restore, pair.Item2, RevitExitTimeoutMs);
                     }
                     Console.WriteLine("Rollback successful.");
                 }
