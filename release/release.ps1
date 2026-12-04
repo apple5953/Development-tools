@@ -127,6 +127,11 @@ if (Test-Path (Join-Path $parentRoot "DevelopmentTools.Addin\Rules")) {
     Copy-Item -Path (Join-Path $parentRoot "DevelopmentTools.Addin\Rules") -Destination $zipTempDir -Recurse
 }
 
+# Copy bundled helper tools (BEAI Revit jump service, PowerShell only).
+if (Test-Path (Join-Path $parentRoot "DevelopmentTools.Addin\Tools")) {
+    Copy-Item -Path (Join-Path $parentRoot "DevelopmentTools.Addin\Tools") -Destination $zipTempDir -Recurse
+}
+
 # Copy the embedded read-only model query runtime.
 if (Test-Path (Join-Path $releaseDir "Runtime")) {
     Copy-Item -Path (Join-Path $releaseDir "Runtime") -Destination $zipTempDir -Recurse

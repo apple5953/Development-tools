@@ -493,6 +493,10 @@ namespace DevelopmentTools
 
                     // 每次 Revit 啟動就檢查更新，不再等使用者點特定按鈕
                     TriggerSilentUpdateCheck();
+
+                    // BEAI 儀表板「在 Revit 開啟」跳轉服務：沒在跑才啟動，失敗不影響其他功能
+                    System.Threading.Tasks.Task.Run(() =>
+                        global::DevelopmentTools.Core.RevitJumpLauncher.EnsureStarted(msg => Log(msg)));
                 };
 
                 return Result.Succeeded;
