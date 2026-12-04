@@ -40,6 +40,7 @@ Source: "..\..\DevelopmentTools.Addin\bin\Release\net48\appsettings.json"; DestD
 ; 複製 Resources 資料夾
 Source: "..\..\DevelopmentTools.Addin\Resources\*"; DestDir: "{app}\App\Resources"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\..\DevelopmentTools.Addin\Rules\*"; DestDir: "{app}\App\Rules"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\DevelopmentTools.Addin\Tools\*"; DestDir: "{app}\App\Tools"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\..\DevelopmentTools.Addin\bin\Release\net48\Runtime\*"; DestDir: "{app}\App\Runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\..\DevelopmentTools.Addin\bin\Release\net48\Agents\*"; DestDir: "{app}\App\Agents"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; 複製 Updater 與其所需的依賴 DLL

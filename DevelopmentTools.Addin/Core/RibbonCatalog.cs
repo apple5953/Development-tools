@@ -140,7 +140,10 @@ namespace DevelopmentTools.Core
                         Bridge("McpStopBridge", typeof(BEAI.QueryHost.Commands.StopServerCommand), "停止 Bridge", "■", "#C0392B", "停止 Reality Bridge 本機查詢服務；不影響 RTS 其他功能。"),
                         Sep(),
                         Bridge("McpReloadRules", typeof(BEAI.QueryHost.Commands.ReloadRulesCommand), "重新載入規則", "↻", "#6C3483", "重新載入已核准的 Reality Bridge 查詢規則；失敗時保留上一份可用規則。"),
-                        Bridge("McpRestartWorker", typeof(BEAI.QueryHost.Commands.RestartWorkerCommand), "重啟背景處理器", "⚙", "#AF601A", "重新啟動內建唯讀背景處理器，並保留安全回復機制。")))),
+                        Bridge("McpRestartWorker", typeof(BEAI.QueryHost.Commands.RestartWorkerCommand), "重啟背景處理器", "⚙", "#AF601A", "重新啟動內建唯讀背景處理器，並保留安全回復機制。"),
+                        Sep(),
+                        Btn("RevitJumpStatus", C + "Cmd_RevitJumpStatus", "跳轉服務狀態", "📍", "#B03A2E",
+                            "BEAI 儀表板「在 Revit 開啟」用的本機跳轉服務（127.0.0.1:8791）：沒在跑就啟動，並開狀態頁。只開圖紙、選取、縮放，不改模型。")))),
             };
             AddGeneratedModules(panels);
             return panels;

@@ -82,6 +82,10 @@ if exist "Config" (
 if exist "Runtime" (
     xcopy /Y /E /Q "Runtime\*" "%TARGET_DIR%\App\Runtime\" >nul
 )
+if exist "Tools" (
+    if not exist "%TARGET_DIR%\App\Tools" mkdir "%TARGET_DIR%\App\Tools"
+    xcopy /Y /E /Q "Tools\*" "%TARGET_DIR%\App\Tools\" >nul
+)
 if exist "MCP\dist\index.js" (
     if not exist "%TARGET_DIR%\App\MCP" mkdir "%TARGET_DIR%\App\MCP"
     xcopy /Y /E /Q "MCP\*" "%TARGET_DIR%\App\MCP\" >nul
