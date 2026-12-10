@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "version": "3.2.22",
+  "sourceSha": "23976ba57d1876a60eda9d3dc79af3f6631b6e52",
+  "runId": "47252310179",
+  "artifactName": "development-tools-candidate-v3.2.22-23976ba",
+  "zipName": "DevelopmentTools_v3.2.22.zip",
+  "zipSha256": "0c7160f11f8f8efe296d1294462d10b459d1be6d9c9cd5788b40deec65dfa331",
+  "installerName": "DevelopmentTools_Setup.exe",
+  "installerSha256": "bfb2da4fd4c4e7bbd2f9418bd8225c7af2f9cde9afbd7dae33cc1ea633a1e515",
+  "generatedAtUtc": "2026-12-10T03:52:19.655821Z",
+  "revitVersions": [
+    "2024"
+  ],
+  "modules": [
+    {
+      "id": "example-agent",
+      "version": "0.1.0",
+      "assembly": "ExampleAgent.dll",
+      "toolId": "DT_ExampleAgent"
+    },
+    {
+      "id": "rfi-deck-agent",
+      "version": "0.4.0",
+      "assembly": "RfiDeckAgent.dll",
+      "toolId": "DT_RfiDeckAgent"
+    }
+  ],
+  "releaseNotes": "內建 BEAI「在 Revit 開啟」跳轉服務（同事不必另裝跳轉服務安裝包；仍需 BIM MCP 外掛）；更新器改為旁邊組好再替換，更新中斷不再讓外掛消失。",
+  "approvedAtUtc": "2026-12-10T03:59:34.858305Z"
+}
