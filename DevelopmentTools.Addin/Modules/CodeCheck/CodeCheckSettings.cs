@@ -254,6 +254,7 @@ namespace DevelopmentTools.CodeCheck
                     R("bedroom", "臥室", true, "臥室", "寢室", "主臥", "次臥", "客房", "Bedroom"),
                     R("living", "客餐廳", true, "客廳", "起居", "客餐廳", "Living"),
                     R("auditorium", "觀眾席", true, "觀眾席", "禮堂", "演講廳", "演藝廳", "視聽", "Auditorium"),
+                    R("loading", "裝卸位", false, "裝卸位", "裝卸車位", "卸貨", "Loading"),
                     R("parking", "停車空間", false, "停車", "車道", "車庫", "Parking"),
                     R("shelter", "防空避難室", false, "防空避難"),
                     R("factory", "作業廠房", true, "作業廠房", "廠房", "生產"),
