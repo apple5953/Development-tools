@@ -1151,6 +1151,9 @@ namespace DevelopmentTools.CodeCheck
             double habitable = Rooms.Where(r => r.Habitable).Sum(r => r.AreaM2);
             p["habitableAreaM2"] = habitable;
             p["roofProjectionAreaM2"] = areas.Where(kv => kv.Key.IsRoofProjection).Sum(kv => kv.Value);
+            // 國土署 27 項 C4-3：作業廠房面積與裝卸位數（房間名稱關鍵字 factory / loading）
+            p["factoryAreaM2"] = Rooms.Where(r => r.Role == "factory").Sum(r => r.AreaM2);
+            p["loadingBayCount"] = Rooms.Count(r => r.Role == "loading");
 
             // 使用者輸入
             p["zone"] = _s.Zone ?? "";
@@ -1235,6 +1238,12 @@ namespace DevelopmentTools.CodeCheck
                 var v = l.Vars;
                 v["floorAreaM2"] = areas[l];
                 v["levelHabitableAreaM2"] = l.Rooms.Where(r => r.Habitable).Sum(r => r.AreaM2);
+                // 國土署 27 項 C1-7、C1-8（第 162 條）：陽臺、共同使用梯廳面積，以及扣除兩者後的該層樓地板面積
+                double balcony = l.Rooms.Where(r => r.Role == "balcony").Sum(r => r.AreaM2);
+                double lobby = l.Rooms.Where(r => r.Role == "elevatorLobby").Sum(r => r.AreaM2);
+                v["levelBalconyAreaM2"] = balcony;
+                v["levelLobbyAreaM2"] = lobby;
+                v["levelNetAreaM2"] = Math.Max(areas[l] - balcony - lobby, 0);
             }
         }
 

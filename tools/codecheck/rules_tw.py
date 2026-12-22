@@ -466,5 +466,63 @@ rule(id='FS-191-4', law=FS, art='191', title='緊急電源插座高度 1～1.5 m
      measure='if(mountHeightMm >= 1000 && mountHeightMm <= 1500, 1, 0)', op='==', limit='1', unit='', severity='warning',
      msg='緊急電源插座裝設高度距離樓地板 1 m 以上 1.5 m 以下。')
 
+# ───────────────────────── 國土署 27 項補齊（第 1 類 建管資訊面積、第 4 類裝卸位） ─────────────────────────
+# 對齊：內政部國土管理署〈建築管理的數位革命〉115.12 簡報，2-1「4 類 27 項輔助檢討」。
+# 國土署在 IFC 上傳後才檢討；本組規則讓同樣項目在 Revit 內即時檢討（超越：即時、送件前）。
+rule(id='TC-001-COV', law=TC, art='1', title='建蔽率 ≤ 法定建蔽率', scope='project', kind='semi',
+     applies='siteAreaM2 > 0 && buildingAreaM2 > 0 && maxCoverageRatio > 0',
+     measure='buildingAreaM2 / siteAreaM2', op='<=', limit='maxCoverageRatio', unit='',
+     msg='實設建蔽率＝建築面積 ÷ 基地面積（兩者取自專案設定），不得超過法定建蔽率（0~1）。國土署 27 項 C1-1。')
+rule(id='TC-161', law=TC, art='161', title='容積率 ≤ 法定容積率（保守估算）', scope='project', kind='semi', severity='warning',
+     applies='volumeControl && siteAreaM2 > 0 && maxFarRatio > 0',
+     measure='totalFloorAreaM2 / siteAreaM2', op='<=', limit='maxFarRatio', unit='倍',
+     msg='以模型各層樓地板面積總和 ÷ 基地面積估算，尚未扣除第 162 條等免計容積部分（陽臺、梯廳、屋突、機電、安全梯間、停車等），'
+         '結果偏保守：未超過即可放心；超過時請以面積計算表扣除免計項目後再確認。國土署 27 項 C1-2。')
+rule(id='TC-162-1a', law=TC, art='162', title='陽臺面積 ≤ 該層樓地板面積 10%', scope='level', kind='semi', severity='warning',
+     where='levelBalconyAreaM2 > 0 && levelNetAreaM2 > 0',
+     applies="volumeControl && (levelLobbyAreaM2 > 0 || !has('H-2'))",
+     measure='levelBalconyAreaM2', op='<=', limit='levelNetAreaM2 * 0.1', unit='m²',
+     msg='每層陽臺面積未超過該層樓地板面積 10% 部分得不計入；超過部分應計入該層樓地板面積（影響容積，非違規）。'
+         '該層樓地板面積以扣除陽臺、梯廳後之房間面積計（解釋假設，請確認）。國土署 27 項 C1-7。')
+rule(id='TC-162-1d', law=TC, art='162', title='無共同梯廳住宅陽臺 ≤ 12.5% 或 8 m²', scope='level', kind='semi', severity='warning',
+     where='levelBalconyAreaM2 > 0 && levelLobbyAreaM2 == 0 && levelNetAreaM2 > 0',
+     applies="volumeControl && has('H-2')",
+     measure='levelBalconyAreaM2', op='<=', limit='max(levelNetAreaM2 * 0.125, 8)', unit='m²',
+     msg='無共同使用梯廳之住宅，每層陽臺面積在該層樓地板面積 12.5% 或未超過 8 m² 部分得不計入容積總樓地板面積。國土署 27 項 C1-7。')
+rule(id='TC-162-1b', law=TC, art='162', title='梯廳面積 ≤ 該層樓地板面積 10%', scope='level', kind='semi', severity='warning',
+     where='levelLobbyAreaM2 > 0 && levelNetAreaM2 > 0', applies='volumeControl',
+     measure='levelLobbyAreaM2', op='<=', limit='levelNetAreaM2 * 0.1', unit='m²',
+     msg='共同使用之樓梯間、昇降機間梯廳面積未超過該層樓地板面積 10% 部分得不計入；梯廳淨深度不得小於 2 m（淨深請人工確認）。國土署 27 項 C1-8。')
+rule(id='TC-162-1c', law=TC, art='162', title='陽臺＋梯廳 ≤ 該層樓地板面積 15%', scope='level', kind='semi', severity='warning',
+     where='levelLobbyAreaM2 > 0 && levelNetAreaM2 > 0', applies='volumeControl',
+     measure='levelBalconyAreaM2 + levelLobbyAreaM2', op='<=', limit='levelNetAreaM2 * 0.15', unit='m²',
+     msg='每層陽臺面積與梯廳面積之和超過該層樓地板面積 15% 部分，應計入該層樓地板面積。國土署 27 項 C1-8。')
+rule(id='TC-278', law=TC, art='278', title='作業廠房裝卸位數量', scope='project', kind='semi',
+     applies='factoryAreaM2 >= 1500',
+     measure='loadingBayCount', op='>=', limit='1 + floor((factoryAreaM2 - 1500) / 4000)', unit='處',
+     msg='作業廠房樓地板面積 1,500 m² 以上應設一處裝卸位，超過部分每增加 4,000 m² 增設一處（以每滿 4,000 m² 計，解釋假設，請確認）。'
+         '裝卸位長 ≥ 13 m、寬 ≥ 4 m、淨高 ≥ 4.2 m 請另行確認。以名稱含「作業廠房／廠房」與「裝卸位」之房間計。國土署 27 項 C4-3。')
+
+# ───────────────────────── 國土署 27 項代碼對照 ─────────────────────────
+# npa：27 項代碼（C1-1～C4-3）；未列出者為 27 項以外的條文（本外掛超越國土署範圍的部分）。
+# 尚未涵蓋：C1-3～C1-5（面積資訊，屬面積計算表）、C1-6 最小綠化面積、C1-9 使用類組（專案設定）、
+#           C3-1／C3-2 防水閘門、C3-4 基地境界線退縮、C3-5 昇降機通達屋頂之突出物（僅併入 TC-001-9a 的 9 m 門檻）。
+NPA27 = {
+    'TC-001-COV': 'C1-1', 'TC-161': 'C1-2',
+    'TC-162-1a': 'C1-7', 'TC-162-1d': 'C1-7', 'TC-162-1b': 'C1-8', 'TC-162-1c': 'C1-8',
+    'TC-047': 'C2-1', 'TC-001-9a': 'C2-2', 'TC-164-1a': 'C2-3', 'TC-164-1b': 'C2-3',
+    'TC-095': 'C2-4', 'TC-096': 'C2-4',
+    'TC-033-W': 'C2-5', 'TC-033-LW': 'C2-5', 'TC-033-R': 'C2-5', 'TC-033-T': 'C2-5', 'TC-034': 'C2-5', 'TC-034-D': 'C2-5',
+    'TC-035': 'C2-6', 'TC-001-9c': 'C2-7',
+    'TC-076-2': 'C3-3', 'TC-055': 'C3-6', 'TC-106': 'C3-7', 'TC-107-6': 'C3-7', 'TC-244': 'C3-7', 'TC-038': 'C3-8',
+    'TC-167-6': 'C4-1', 'TC-059': 'C4-2', 'TC-278': 'C4-3',
+}
+_ids = {r['id'] for r in R}
+assert set(NPA27) <= _ids, 'NPA27 對照到不存在的規則：' + ', '.join(sorted(set(NPA27) - _ids))
+for r in R:
+    if r['id'] in NPA27:
+        r['npa'] = NPA27[r['id']]
+
 if __name__ == '__main__':
     print(len(R), 'rules')
+    print(len({v for v in NPA27.values()}), '/ 27 國土署項目已有規則')
